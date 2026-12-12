@@ -1,30 +1,28 @@
-from detectron2.evaluation import COCOEvaluator, inference_on_dataset
-from detectron2.data import build_detection_test_loader
-from detectron2.engine import DefaultPredictor
-from detectron2.config import get_cfg
-from detectron2 import model_zoo
+"""Run COCO evaluation (box and mask AP) on the validation split."""
 import os
 
-# --- Load config and trained weights 
+from detectron2 import model_zoo
+from detectron2.config import get_cfg
+from detectron2.data import build_detection_test_loader
+from detectron2.engine import DefaultPredictor
+from detectron2.evaluation import COCOEvaluator, inference_on_dataset
+
+import config
+from coco_dataset import register_datasets
+
+register_datasets()
+
 cfg = get_cfg()
-cfg.merge_from_file(model_zoo.get_config_file("COCO-InstanceSegmentation/mask_rcnn_R_50_FPN_3x.yaml"))
+cfg.merge_from_file(model_zoo.get_config_file(config.BASE_CONFIG))
+cfg.MODEL.ROI_HEADS.NUM_CLASSES = len(config.CATEGORIES)
+cfg.MODEL.WEIGHTS = os.path.join(config.OUTPUT_DIR, "model_final.pth")
+cfg.MODEL.ROI_HEADS.SCORE_THRESH_TEST = 0.5
+cfg.DATASETS.TEST = ("floorplan_val",)
+cfg.MODEL.DEVICE = config.DEVICE
 
-cfg.MODEL.ROI_HEADS.NUM_CLASSES = 4  
-cfg.MODEL.WEIGHTS = "/content/drive/MyDrive/floorplan_detection_output/model_final.pth"  
-cfg.MODEL.ROI_HEADS.SCORE_THRESH_TEST = 0.5   
-cfg.DATASETS.TEST = ("floorplan_val",) 
-
-cfg.MODEL.DEVICE = 'cpu' 
-
-# Create a predictor to load the model
 predictor = DefaultPredictor(cfg)
-
-# --- Create evaluator for your dataset ---
-evaluator = COCOEvaluator("floorplan_val", cfg, False, output_dir="./output/")
-
-# --- Build test loader ---
+evaluator = COCOEvaluator("floorplan_val", cfg, False, output_dir=os.path.join(config.OUTPUT_DIR, "eval"))
 val_loader = build_detection_test_loader(cfg, "floorplan_val")
 
-# --- Run evaluation ---
 results = inference_on_dataset(predictor.model, val_loader, evaluator)
 print(results)

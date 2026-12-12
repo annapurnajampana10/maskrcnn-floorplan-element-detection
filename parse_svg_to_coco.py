@@ -2,8 +2,10 @@ import os, json, re
 from bs4 import BeautifulSoup
 from PIL import Image
 
+import config
+
 # --- Category map ---
-categories = ["Wall", "Door", "Window", "Staircase"]
+categories = config.CATEGORIES
 category_map = {label: idx + 1 for idx, label in enumerate(categories)}
 
 # --- SVG loader ---
@@ -160,8 +162,9 @@ def process_svg_folder(folder_path, output_json):
     with open(output_json, "w") as f:
         json.dump(coco_data, f, indent=2)
     print(f"Saved {output_json} with {len(images)} images and {len(annotations)} annotations.")
-  # --- Split processor ---
-base_dir = "/content/cubicasa_dataset/cubicasa5k"
+
+# --- Split processor ---
+base_dir = config.DATA_ROOT
 
 def process_split(split_name, folder_paths, output_json):
     images, annotations = [], []
@@ -231,3 +234,15 @@ def process_split(split_name, folder_paths, output_json):
     with open(output_json, "w") as f:
         json.dump(coco_data, f, indent=2)
     print(f" Saved {split_name} annotations to {output_json} with {len(images)} images and {len(annotations)} annotations.")
+
+
+def load_split_list(file_path):
+    """Read a CubiCasa5K split file (train.txt, val.txt, test.txt) into relative folder paths."""
+    with open(file_path, "r") as f:
+        return [line.strip().split()[-1].lstrip("/") for line in f if line.strip()]
+
+
+if __name__ == "__main__":
+    for split in ("train", "val", "test"):
+        folders = load_split_list(os.path.join(base_dir, f"{split}.txt"))
+        process_split(split, folders, os.path.join(base_dir, "annotations", f"{split}.json"))
